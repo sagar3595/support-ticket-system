@@ -1,0 +1,48 @@
+version: '3.9'
+
+services:
+  db:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_DB: tickets_db
+      POSTGRES_USER: tickets_user
+      POSTGRES_PASSWORD: tickets_pass
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tickets_user -d tickets_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build: ./backend
+    environment:
+      DB_NAME: tickets_db
+      DB_USER: tickets_user
+      DB_PASSWORD: tickets_pass
+      DB_HOST: db
+      DB_PORT: 5432
+      SECRET_KEY: "change-me-in-production-please"
+      DEBUG: "True"
+      # Set your LLM provider and key:
+      LLM_PROVIDER: anthropic   # or "openai"
+      LLM_API_KEY: "${LLM_API_KEY:-}"
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  frontend:
+    build: ./frontend
+    environment:
+      REACT_APP_API_URL: "http://localhost:8000/api"
+      CHOKIDAR_USEPOLLING: "true"
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+
+volumes:
+  pgdata:
